@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SBS AnyQuest Agents — Deep Dive (Reveal.js, v2)</title>
+  <!-- Reveal.js -->
+  <link rel="stylesheet" href="https://unpkg.com/reveal.js@5/dist/reveal.css" />
+  <link rel="stylesheet" href="https://unpkg.com/reveal.js@5/dist/theme/black.css" id="theme" />
+  <style>
+    :root {
+      --brand:#1e90ff; /* Suffolk blue-ish */
+      --accent:#4ade80; /* green */
+      --amber:#fbbf24;
+      --rose:#f87171;
+      --slate:#94a3b8;
+      --ink:#0b0b0b;
+    }
+    html, body { height:100%; }
+    .reveal .slides { text-align:left; }
+    .reveal section { padding: 2vh 3vw; max-height: 100vh; box-sizing: border-box; }
+    .reveal h1 { font-size: clamp(28px, 5.2vw, 56px); line-height:1.15; letter-spacing:.2px; }
+    .reveal h2 { font-size: clamp(22px, 3.8vw, 40px); line-height:1.18; }
+    .reveal h3 { font-size: clamp(18px, 2.7vw, 28px); line-height:1.2; }
+    .reveal p, .reveal li, .reveal code, .reveal pre { font-size: clamp(14px, 1.6vw, 20px); }
+
+    .tag { display:inline-block; padding:.18rem .5rem; border-radius:.5rem; background:var(--brand); color:#fff; font-size:.72em; margin-right:.3rem }
+    .pill { display:inline-flex; align-items:center; gap:.35rem; padding:.28rem .55rem; border-radius:999px; background:#111827; color:#e5e7eb; font-size:.74em; border:1px solid #374151 }
+
+    .grid { display:grid; gap:14px; }
+    .grid-2 { display:grid; grid-template-columns: repeat(2, minmax(260px,1fr)); gap:14px; }
+    .grid-3 { display:grid; grid-template-columns: repeat(3, minmax(220px,1fr)); gap:14px; }
+    .grid-4 { display:grid; grid-template-columns: repeat(4, minmax(200px,1fr)); gap:14px; }
+    .card { border:1px solid #262626; border-radius:14px; padding:min(2.2vh,18px); background:var(--ink); box-shadow:0 1px 0 rgba(255,255,255,.04) inset }
+    .note { color: var(--slate); font-size:.85em; }
+    .muted { color: var(--slate); }
+    .list-tight li { margin:.25em 0; }
+    .hr { height:1px; background:#1f2937; margin:10px 0 14px; }
+    .quote { border-left:4px solid var(--brand); padding-left:12px; color:#d1d5db; }
+
+    .kpi { display:flex; align-items:center; gap:10px; }
+    .kpi .bar { flex:1; height:8px; background:#1f2937; border-radius:6px; overflow:hidden }
+    .kpi .bar > span { display:block; height:100%; background:var(--accent); }
+
+    .legend { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .legend .item { display:flex; align-items:center; gap:6px; }
+    .dot { width:10px; height:10px; border-radius:999px; display:inline-block; }
+    .dot.green { background:var(--accent); }
+    .dot.amber { background:var(--amber); }
+    .dot.rose { background:var(--rose); }
+
+    .flow { display:grid; grid-template-columns: repeat(6, minmax(120px,1fr)); gap:10px; }
+    .flow .step { border:1px dashed #2f2f2f; border-radius:12px; padding:10px; background:#0f0f0f; }
+    .flow .arrow { text-align:center; color:#64748b; align-self:center }
+
+    .reveal table { width:100%; border-collapse: collapse; display:block; overflow-x:auto; -webkit-overflow-scrolling: touch; }
+    .reveal table th, .reveal table td { padding:.5rem .6rem; white-space: normal; word-break: break-word; border-bottom:1px solid #1f2937; }
+
+    pre { background:#0f172a; padding:12px; border-radius:10px; overflow:auto; }
+
+    /* Autofit utility: allow sections to scale down slightly on tiny screens */
+    .autofit { transform-origin: top left; }
+
+    @media (max-width: 1400px) { .grid-4 { grid-template-columns: repeat(3, minmax(200px,1fr)); } }
+    @media (max-width: 1100px) { .grid-3 { grid-template-columns: repeat(2, minmax(220px,1fr)); } .grid-2 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 900px)  { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } .reveal section { padding: 2vh 4vw; } .card { padding: 12px; } .kpi { flex-direction: column; align-items: flex-start; } .kpi .bar { width:100%; } }
+    @media (max-width: 600px)  { .reveal h1 { font-size: clamp(24px, 6vw, 40px); } .reveal h2 { font-size: clamp(20px, 4.8vw, 32px); } .reveal h3 { font-size: clamp(16px, 3.4vw, 24px); } .reveal p, .reveal li { font-size: clamp(13px, 2.8vw, 18px); } }
+  </style>
+</head>
+<body>
+  <div class="reveal">
+    <div class="slides">
+
+      <!-- Title -->
+      <section data-background-gradient="linear-gradient(120deg, #0b1220, #0a0a0a)">
+        <h1>AnyQuest Agents — Deep Dive <span class="tag">SBS Curriculum Intelligence</span></h1>
+        <p class="quote"><strong>The promise:</strong> A novice‑friendly, visual tour of our agents—purpose, inputs, outputs, prompts, schemas, guardrails, and runbooks—so anyone can follow and appreciate what we’ve built and where we’re going.</p>
+        <div class="hr"></div>
+        <p class="muted">Phase 1: Hybrid (AnyQuest + Python). Phase 2: Web app dashboards.</p>
+      </section>
+
+      <!-- Journey Map (visual) -->
+      <section>
+        <h2>Journey Map — From Inputs to Change Kits</h2>
+        <div class="flow">
+          <div class="step">📥 <strong>Inputs</strong><br/>Catalog, syllabi (PDF/HTML), O*NET</div>
+          <div class="arrow">→</div>
+          <div class="step">🧭 <strong>Skills Agent</strong><br/>Extract courses → skills (SAIL + evidence)</div>
+          <div class="arrow">→</div>
+          <div class="step">🧩 <strong>O*NET Skills</strong><br/>Roles/SOC → role→skill demand</div>
+          <div class="arrow">→</div>
+          <div class="step">🔍 <strong>Gap Analysis</strong><br/>Supply vs demand → gaps & actions</div>
+          <div class="arrow">→</div>
+          <div class="step">✅ <strong>Validator</strong><br/>Schemas, ranges, evidence checks</div>
+          <div class="arrow">→</div>
+          <div class="step">📦 <strong>Exports</strong><br/>CSVs, dean brief, signature kits</div>
+        </div>
+        <p class="note">Every hop carries provenance (URL/snippet) and model/run metadata.</p>
+      </section>
+
+      <!-- Shared Conventions -->
+      <section>
+        <h2>Shared Conventions</h2>
+        <div class="grid-3">
+          <div class="card"><h3>JSON‑first</h3><ul class="list-tight"><li>Generate steps return JSON</li><li>Emit CSV/MD only at the end</li><li>Strict schemas + validation</li></ul></div>
+          <div class="card"><h3>Mastery Scale</h3><ul class="list-tight"><li>Canonical 0–3</li><li>Convert 0–100 → 0–3</li><li>Score‑3 = signature</li></ul></div>
+          <div class="card"><h3>Guardrails</h3><ul class="list-tight"><li>No‑invention clause</li><li>Citations required</li><li>Low‑confidence → review</li></ul></div>
+        </div>
+        <div class="legend" style="margin-top:10px">
+          <div class="item"><span class="dot green"></span> green ≥2</div>
+          <div class="item"><span class="dot amber"></span> yellow ≤1</div>
+          <div class="item"><span class="dot rose"></span> red = 0</div>
+        </div>
+      </section>
+
+      <!-- SAIL embedding slides inserted -->
+      <section>
+        <h2>SAIL — Our Lens (Simple)</h2>
+        <p>
+          <span class="pill">SI — Social Intelligence</span>
+          <span class="pill">AI — AI Literacy</span>
+          <span class="pill">INQ — Innovation/Inquiry</span>
+          <span class="pill">LDR — Leadership</span>
+        </p>
+        <div class="grid-3">
+          <div class="card"><strong>Tag</strong><br/>Skills/knowledge/tech/assignments get SAIL tags with a confidence score.</div>
+          <div class="card"><strong>Roll‑up</strong><br/>Course → Program coverage (0–3) with weights & evidence.</div>
+          <div class="card"><strong>Act</strong><br/>Gap‑closing assignments raise coverage where it matters.</div>
+        </div>
+      </section>
+
+      <section>
+        <h2>How SAIL Is Embedded (Detailed)</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Classifier Pipeline</h3>
+            <ol class="list-tight">
+              <li><strong>Lexicon pass</strong> per pillar (precise phrases → tags)</li>
+              <li><strong>LLM pass</strong> → multi‑label probs that sum to 1</li>
+              <li><strong>Confidence</strong> threshold (e.g., ≥0.60) + rationale</li>
+              <li><strong>Provenance</strong> stored (URL + ≤25‑word snippet)</li>
+            </ol>
+            <h3>Roll‑Up Math</h3>
+            <pre>{
+  course_pillar = Σ(skill_weight × mastery_0_3)
+  program_pillar = Σ(course_pillar × credit_weight)
+}</pre>
+          </div>
+          <div class="card">
+            <h3>Example Mapping Row</h3>
+            <pre>{
+  "item": "Prompt engineering for stakeholder briefs",
+  "pillars": [
+    {"pillar":"AI","prob":0.62},
+    {"pillar":"SI","prob":0.22}
+  ],
+  "confidence": 0.62,
+  "evidence": {
+    "url": "https://catalog…",
+    "snippet": "Students will draft briefs explaining model choices…"
+  }
+}</pre>
+            <p class="note">Rows below threshold are queued for human review; accepted rows appear in coverage and AoL exports.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Agent 1: Skills Agent -->
+      <section>
+        <h2>Agent 1 — Skills Agent</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Purpose</h3>
+            <p>Extracts a program’s courses and maps course content to normalized skills with SAIL tags and evidence.</p>
+            <h3>Inputs</h3>
+            <ul class="list-tight"><li>Program URL (SmartCatalogIQ)</li><li>Optional syllabi folder</li><li>Optional target roles</li></ul>
+            <h3>Outputs</h3>
+            <ul class="list-tight"><li><code>course_skill_matrix.csv</code> (0–3 + SAIL + evidence)</li></ul>
+          </div>
+          <div class="card">
+            <h3>Key Steps & Prompts</h3>
+            <ol class="list-tight">
+              <li><strong>Gen_1</strong> List courses (JSON)</li>
+              <li><strong>Gen_2</strong> Expand descriptions/outcomes</li>
+              <li><strong>Gen_3</strong> Program title/URL</li>
+              <li><strong>Mer_1</strong> Merge program + courses</li>
+              <li><strong>Gen_7</strong> Course→Skill mapping (families, SAIL, 0–3, evidence)</li>
+              <li><strong>Gen_8</strong> Emit CSV(s)</li>
+            </ol>
+            <h3>Failure Modes</h3>
+            <ul class="list-tight"><li>Empty outcomes → default ≤1 or 0 with reason</li><li>Missing evidence → flag for review</li></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Agent 2: O*NET Skills -->
+      <section>
+        <h2>Agent 2 — O*NET Skills</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Purpose</h3>
+            <p>Selects 3–5 roles (SOC) and normalizes role→skill demand with weights and sources.</p>
+            <h3>Inputs</h3>
+            <ul class="list-tight"><li>Program summary (from Skills Agent)</li></ul>
+            <h3>Outputs</h3>
+            <ul class="list-tight"><li><code>onet_role_skills.csv</code> (weights 0..1, SAIL where obvious)</li></ul>
+          </div>
+          <div class="card">
+            <h3>Key Steps & Prompts</h3>
+            <ol class="list-tight">
+              <li><strong>Gen_6</strong> Career roles (SOC)</li>
+              <li><strong>Gen_7</strong> KSAs/Tasks/Hot Tech → ontology + weights</li>
+              <li><strong>Gen_8</strong> Emit CSVs (roles, role→skills, master list)</li>
+            </ol>
+            <h3>Guardrails</h3>
+            <ul class="list-tight"><li>Include <code>source_ref</code> for each mapping</li><li>Confidence filter ≥0.5 (drop otherwise)</li></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Agent 3: Major Skill Gap Analysis -->
+      <section>
+        <h2>Agent 3 — Major Skill Gap Analysis</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Purpose</h3>
+            <p>Combines course coverage (supply) and O*NET demand to compute gaps and propose actions.</p>
+            <h3>Inputs</h3>
+            <ul class="list-tight"><li><code>course_skill_matrix.csv</code></li><li><code>onet_role_skills.csv</code></li></ul>
+            <h3>Outputs</h3>
+            <ul class="list-tight"><li><code>gap_actions.csv</code></li><li><code>skill_coverage.csv</code>, <code>tech_coverage.csv</code></li><li><code>executive_summary.md</code></li></ul>
+          </div>
+          <div class="card">
+            <h3>Key Logic</h3>
+            <pre>{
+  "coverage_score_0_3": "max(course_score by skill)",
+  "gap_status": "red if 0, yellow if ≤1, green if ≥2",
+  "suggested_host_course": "closest topical fit",
+  "proposed_fix": "signature assignment or module"
+}</pre>
+            <h3>Notes</h3>
+            <ul class="list-tight"><li>Normalize scales pre‑merge</li><li>Drop low‑confidence rows</li><li>SAIL‑tag final actions</li></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Agent 4: Common Core -->
+      <section>
+        <h2>Agent 4 — Common Core</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Purpose</h3>
+            <p>Applies the pipeline to BSBA Core; ensures ≥1 score‑3 signature per core course.</p>
+            <h3>Outputs</h3>
+            <ul class="list-tight"><li><code>core_course_skill_matrix.csv</code></li><li><code>core_heatmap.csv</code></li><li><code>core_gap_briefs.md</code></li></ul>
+          </div>
+          <div class="card">
+            <h3>Baseline Roles</h3>
+            <ul class="list-tight"><li>AI‑enabled professional</li><li>Management/Business Analyst</li><li>Operations/Process Analyst</li></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Utilities -->
+      <section>
+        <h2>Utility Agents</h2>
+        <div class="grid-3">
+          <div class="card"><h3>✅ Validator</h3><ul class="list-tight"><li>Headers & ranges</li><li>SAIL tags present</li><li>Duplicates & nulls</li></ul></div>
+          <div class="card"><h3>🎯 Signature Recommender</h3><ul class="list-tight"><li>1–2 score‑3 per host course</li><li>Deliverables & verification</li><li>SAIL pillars</li></ul></div>
+          <div class="card"><h3>📄 Dean Summary</h3><ul class="list-tight"><li>Strengths & gaps</li><li>Action Box (3 + 3)</li><li>Next‑term plan</li></ul></div>
+        </div>
+      </section>
+
+      <!-- Schemas -->
+      <section>
+        <h2>Standard Schemas</h2>
+        <div class="grid-2">
+          <div class="card"><strong>course_skill_matrix.csv</strong><br/><span class="muted">program, course, title, required/elective, skill, family, sail_tags, score_0_3, evidence</span></div>
+          <div class="card"><strong>onet_role_skills.csv</strong><br/><span class="muted">onet_soc, role, skill, family, demand_weight_0_1, sail_tags, source_ref</span></div>
+        </div>
+        <div class="card" style="margin-top:12px"><strong>gap_actions.csv</strong><br/><span class="muted">role, skill, family, gap_status, suggested_host_course, proposed_fix, sail_pillars</span></div>
+      </section>
+
+      <!-- Runbook (Novice) -->
+      <section>
+        <h2>Runbook — One‑Click “Q”</h2>
+        <ol>
+          <li><strong>Run Skills Agent</strong> → produce <code>course_skill_matrix.csv</code>.</li>
+          <li><strong>Invoke O*NET Skills</strong> → produce <code>onet_role_skills.csv</code>.</li>
+          <li><strong>Run Gap Analysis</strong> → produce <code>gap_actions.csv</code> + summary.</li>
+          <li><strong>Validator</strong> → fix flagged issues; rerun merge.</li>
+          <li><strong>Export & Share</strong> → CSVs + dean one‑pager; schedule workshop.</li>
+        </ol>
+      </section>
+
+      <!-- Risks & Guardrails visually -->
+      <section>
+        <h2>Risks & Guardrails</h2>
+        <ul>
+          <li><span style="color:var(--rose)">Hallucinations</span> → JSON schemas, citations, confidence, HIL review.</li>
+          <li><span style="color:var(--amber)">Messy inputs</span> → HTML/PDF adapters; evidence spans; fallback parser.</li>
+          <li><span style="color:var(--amber)">Faculty time</span> → drop‑in change kits; one signature/course.</li>
+        </ul>
+      </section>
+
+      <!-- KPI & Timeline -->
+      <section>
+        <h2>KPIs & 90‑Day Timeline</h2>
+        <div class="grid-3">
+          <div class="card kpi"><span>Signature Assignments Deployed</span><div class="bar"><span style="width:60%"></span></div></div>
+          <div class="card kpi"><span>SAIL Coverage Lift (target +15%)</span><div class="bar"><span style="width:35%"></span></div></div>
+          <div class="card kpi"><span>Evidence Density (≥90%)</span><div class="bar"><span style="width:70%"></span></div></div>
+        </div>
+        <table style="margin-top:12px">
+          <thead><tr><th>Weeks</th><th>Outcomes</th></tr></thead>
+          <tbody>
+            <tr><td>1–3</td><td>Schemas locked; Validator; seed BAIS & Core; first CSVs</td></tr>
+            <tr><td>4–6</td><td>Change‑brief generator; two signatures/course</td></tr>
+            <tr><td>7–9</td><td>Job‑signal feed; internal benchmarks</td></tr>
+            <tr><td>10–12</td><td>Pilot run; faculty review; dean packet</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- Close -->
+      <section data-background-gradient="radial-gradient(#0b1220, #000)">
+        <h2>Beautiful. Visual. Actionable.</h2>
+        <p>These agents make our curriculum alignment explainable and repeatable—ready for pilots now and productization next.</p>
+        <p class="muted">Want a PDF export or school‑color theme? Easy to add.</p>
+      </section>
+
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/reveal.js@5/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      transition: 'fade',
+      controlsLayout: 'edges',
+      margin: 0.03,
+      width: '100%',
+      height: '100%',
+      minScale: 0.12,
+      maxScale: 2.0,
+      center: false,
+      plugins: []
+    });
+
+    // Simple auto-fit: if a slide overflows vertically, scale it down slightly
+    (function autoFitSlides(){
+      const sections = document.querySelectorAll('.reveal section');
+      sections.forEach(sec => {
+        sec.classList.add('autofit');
+        let scale = 1.0;
+        const maxTries = 6;
+        let tries = 0;
+        const fits = () => sec.scrollHeight <= sec.clientHeight + 4; // tolerance
+        while(!fits() && tries < maxTries) {
+          scale -= 0.1; tries++;
+          sec.style.transform = `scale(${scale})`;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
